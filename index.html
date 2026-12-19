@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>校園失物招領平台｜第九組</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    body { background: #f4f7fb; }
+    .hero { background: linear-gradient(135deg, #1d4ed8, #2563eb); color: #fff; }
+    .card { border: none; box-shadow: 0 2px 10px rgba(0,0,0,.06); }
+  </style>
+</head>
+<body>
+  <nav class="navbar navbar-dark bg-primary">
+    <div class="container">
+      <span class="navbar-brand fw-bold">🎒 校園失物招領平台</span>
+      <div class="d-flex gap-2">
+        <button class="btn btn-light btn-sm" data-bs-toggle="modal" data-bs-target="#postModal">＋ 刊登失物／拾獲</button>
+        <button class="btn btn-outline-light btn-sm" onclick="openAdmin()">管理員後台</button>
+      </div>
+    </div>
+  </nav>
+
+  <section class="hero py-4 mb-4">
+    <div class="container">
+      <h1 class="h3 fw-bold mb-1">讓遺失物品更容易被找到</h1>
+      <p class="mb-0 opacity-75">第九組 網站系統建置與規劃期末專題（GitHub Pages × Google Apps Script × Google Sheets）</p>
+    </div>
+  </section>
+
+  <main class="container pb-5">
+    <div class="card p-3 mb-4">
+      <div class="row g-2">
+        <div class="col-md-5">
+          <input id="keyword" type="text" class="form-control" placeholder="搜尋物品名稱、描述或地點（如：雨傘、圖書館）">
+        </div>
+        <div class="col-md-3">
+          <select id="category" class="form-select">
+            <option value="">所有類別</option>
+            <option>證件</option><option>3C</option><option>雨具</option><option>文具</option><option>其他</option>
+          </select>
+        </div>
+        <div class="col-md-2">
+          <select id="status" class="form-select">
+            <option value="">所有狀態</option>
+            <option>待認領</option><option>認領處理中</option><option>已領回</option><option>已關閉</option>
+          </select>
+        </div>
+        <div class="col-md-2 d-grid">
+          <button class="btn btn-primary" onclick="loadItems()">搜尋</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="list" class="row g-3"></div>
+  </main>
+
+  <!-- 刊登 Modal -->
+  <div class="modal fade" id="postModal" tabindex="-1">
+    <div class="modal-dialog">
+      <form class="modal-content" onsubmit="submitItem(event)">
+        <div class="modal-header">
+          <h5 class="modal-title">刊登失物／拾獲物品</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body vstack gap-2">
+          <select name="item_type" class="form-select" required>
+            <option value="found">拾獲物品 (found)</option>
+            <option value="lost">遺失物品 (lost)</option>
+          </select>
+          <input name="title" class="form-control" placeholder="物品名稱（必填）" required>
+          <select name="category" class="form-select" required>
+            <option value="">選擇類別（必填）</option>
+            <option>證件</option><option>3C</option><option>雨具</option><option>文具</option><option>其他</option>
+          </select>
+          <input name="event_date" type="date" class="form-control" required>
+          <input name="location" class="form-control" placeholder="地點（如：M棟一樓）" required>
+          <textarea name="description" class="form-control" rows="2" placeholder="特徵描述（請勿填寫身分證字號等個資）"></textarea>
+          <input name="contact_info" class="form-control" placeholder="聯絡方式（前台會自動遮蔽）" required>
+        </div>
+        <div class="modal-footer"><button type="submit" class="btn btn-primary">送出刊登</button></div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 認領 Modal -->
+  <div class="modal fade" id="claimModal" tabindex="-1">
+    <div class="modal-dialog">
+      <form class="modal-content" onsubmit="submitClaim(event)">
+        <div class="modal-header">
+          <h5 class="modal-title">提出認領申請</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body vstack gap-2">
+          <input type="hidden" name="item_id" id="claimItemId">
+          <p class="small text-muted mb-1" id="claimItemTitle"></p>
+          <input name="claimant_name" class="form-control" placeholder="申請人姓名／稱呼（必填）" required>
+          <input name="contact_info" class="form-control" placeholder="聯絡方式（電話或 Email，必填）" required>
+          <textarea name="proof_description" class="form-control" rows="3" placeholder="可供核對的物品特徵（必填）" required></textarea>
+        </div>
+        <div class="modal-footer"><button type="submit" class="btn btn-success">送出申請</button></div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 管理員 Modal -->
+  <div class="modal fade" id="adminModal" tabindex="-1">
+    <div class="modal-dialog modal-xl">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">管理員後台（需驗證密碼）</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div class="input-group mb-3" style="max-width:420px">
+            <input id="adminPwd" type="password" class="form-control" placeholder="請輸入 Apps Script 指令碼屬性密碼">
+            <button class="btn btn-dark" onclick="fetchAdminData()">登入</button>
+          </div>
+          <div id="adminContent" class="d-none">
+            <h6 class="fw-bold">認領申請審核</h6>
+            <div class="table-responsive mb-4"><table class="table table-sm table-bordered" id="claimsTable"></table></div>
+            <h6 class="fw-bold">所有物品狀態管理</h6>
+            <div class="table-responsive"><table class="table table-sm table-bordered" id="itemsTable"></table></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    const API_URL = 'https://script.google.com/macros/s/AKfycbzifh7SDGzO_dL-TcrhcbqgM11KUYN7-WHfw3w569Z7NTOEFxXWR_F2eaDEgkUDUr3K/exec';
+
+    let adminPasswordCache = '';
+    const itemsMap = new Map();
+    const statusBadge = {
+      '待認領': 'bg-warning text-dark',
+      '認領處理中': 'bg-info text-dark',
+      '已領回': 'bg-success',
+      '已關閉': 'bg-secondary'
+    };
+
+    function escapeHtml(v) {
+      return String(v ?? '').replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    async function apiPost(payload) {
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload),
+        redirect: 'follow'
+      });
+      const text = await res.text();
+      try {
+        return JSON.parse(text);
+      } catch {
+        throw new Error('後端回傳非 JSON（請確認 Apps Script 存取權限為「所有人」）');
+      }
+    }
+
+    async function loadItems() {
+      const kw = document.getElementById('keyword').value.trim();
+      const cat = document.getElementById('category').value;
+      const st = document.getElementById('status').value;
+      const list = document.getElementById('list');
+      list.innerHTML = '<div class="text-center text-muted py-5">資料載入中...</div>';
+
+      const params = new URLSearchParams({ action: 'items', keyword: kw, category: cat, status: st, _t: Date.now() });
+      try {
+        const res = await fetch(`${API_URL}?${params.toString()}`, { cache: 'no-store' });
+        const json = await res.json();
+        if (!json.ok) throw new Error(json.error || '載入失敗');
+
+        itemsMap.clear();
+        if (!json.data.length) {
+          list.innerHTML = '<div class="col-12"><div class="alert alert-light text-center">查無符合的物品</div></div>';
+          return;
+        }
+
+        list.innerHTML = json.data.map(it => {
+          itemsMap.set(String(it.id), it);
+          const disabled = it.status === '已領回' || it.status === '已關閉';
+          return `
+            <div class="col-md-6 col-lg-4">
+              <div class="card h-100 p-3">
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                  <span class="badge ${it.item_type === 'found' ? 'bg-primary' : 'bg-danger'}">${it.item_type === 'found' ? '拾獲' : '遺失'}</span>
+                  <span class="badge ${statusBadge[it.status] || 'bg-secondary'}">${escapeHtml(it.status)}</span>
+                </div>
+                <h5 class="fw-bold mb-1">${escapeHtml(it.title)}</h5>
+                <div class="small text-muted mb-2">${escapeHtml(it.category)} ・ ${escapeHtml(it.event_date)} ・ ${escapeHtml(it.location)}</div>
+                <p class="small flex-grow-1">${escapeHtml(it.description || '（無額外描述）')}</p>
+                <div class="small text-secondary mb-2">聯絡：${escapeHtml(it.contact_info)}（已遮蔽）</div>
+                <button class="btn ${disabled ? 'btn-outline-secondary' : 'btn-outline-success'} btn-sm w-100"
+                  ${disabled ? 'disabled' : `data-claim-id="${escapeHtml(it.id)}" onclick="openClaimByDataset(this)"`}>
+                  ${disabled ? '不可申請認領' : '我要認領'}
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      } catch (err) {
+        list.innerHTML = `<div class="alert alert-danger">連線失敗：${escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    async function submitItem(e) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      try {
+        const json = await apiPost({ action: 'create_item', ...Object.fromEntries(fd.entries()) });
+        if (!json.ok) throw new Error(json.error || '刊登失敗');
+        alert('刊登成功！資料已寫入 Google 試算表。');
+        e.target.reset();
+        bootstrap.Modal.getInstance(document.getElementById('postModal')).hide();
+        await loadItems();
+      } catch (err) {
+        alert('刊登失敗：' + err.message);
+      }
+    }
+
+    function openClaimByDataset(btn) {
+      const id = btn.getAttribute('data-claim-id');
+      const it = itemsMap.get(String(id));
+      document.getElementById('claimItemId').value = id;
+      document.getElementById('claimItemTitle').textContent = '申請認領物品：' + (it ? it.title : id);
+      new bootstrap.Modal(document.getElementById('claimModal')).show();
+    }
+
+    async function submitClaim(e) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      try {
+        const json = await apiPost({ action: 'create_claim', ...Object.fromEntries(fd.entries()) });
+        if (!json.ok) throw new Error(json.error || '送出失敗');
+        alert('認領申請已送出！');
+        e.target.reset();
+        bootstrap.Modal.getInstance(document.getElementById('claimModal')).hide();
+      } catch (err) {
+        alert('送出失敗：' + err.message);
+      }
+    }
+
+    function openAdmin() {
+      new bootstrap.Modal(document.getElementById('adminModal')).show();
+    }
+
+    async function fetchAdminData() {
+      const pwd = document.getElementById('adminPwd').value;
+      if (!pwd) return alert('請先輸入管理員密碼');
+      try {
+        const json = await apiPost({ action: 'admin_data', password: pwd });
+        if (!json.ok) throw new Error(json.error || '登入失敗');
+        adminPasswordCache = pwd;
+        document.getElementById('adminContent').classList.remove('d-none');
+
+        document.getElementById('claimsTable').innerHTML = `
+          <thead class="table-light"><tr><th>申請ID</th><th>物品ID</th><th>申請人</th><th>聯絡方式</th><th>核對描述</th><th>狀態</th><th>操作</th></tr></thead>
+          <tbody>${json.claims.map(c => `
+            <tr>
+              <td>${escapeHtml(c.id)}</td><td>${escapeHtml(c.item_id)}</td><td>${escapeHtml(c.claimant_name)}</td>
+              <td>${escapeHtml(c.contact_info)}</td><td>${escapeHtml(c.proof_description)}</td><td>${escapeHtml(c.status)}</td>
+              <td class="d-flex gap-1">
+                <button class="btn btn-sm btn-outline-info" onclick="updateClaim('${escapeHtml(c.id)}','處理中')">處理中</button>
+                <button class="btn btn-sm btn-outline-success" onclick="updateClaim('${escapeHtml(c.id)}','已完成')">核准(已領回)</button>
+                <button class="btn btn-sm btn-outline-danger" onclick="updateClaim('${escapeHtml(c.id)}','未通過')">未通過</button>
+              </td>
+            </tr>`).join('')}</tbody>`;
+
+        document.getElementById('itemsTable').innerHTML = `
+          <thead class="table-light"><tr><th>ID</th><th>類型</th><th>名稱</th><th>地點</th><th>完整聯絡</th><th>狀態</th><th>變更狀態</th></tr></thead>
+          <tbody>${json.items.map(it => `
+            <tr>
+              <td>${escapeHtml(it.id)}</td><td>${escapeHtml(it.item_type)}</td><td>${escapeHtml(it.title)}</td>
+              <td>${escapeHtml(it.location)}</td><td>${escapeHtml(it.contact_info)}</td><td>${escapeHtml(it.status)}</td>
+              <td>
+                <select class="form-select form-select-sm" onchange="updateItem('${escapeHtml(it.id)}', this.value)">
+                  ${['待認領','認領處理中','已領回','已關閉'].map(s => `<option ${it.status===s?'selected':''}>${s}</option>`).join('')}
+                </select>
+              </td>
+            </tr>`).join('')}</tbody>`;
+      } catch (err) {
+        alert('後台驗證失敗：' + err.message);
+      }
+    }
+
+    async function updateItem(item_id, status) {
+      try {
+        const json = await apiPost({ action: 'update_item_status', password: adminPasswordCache, item_id, status });
+        if (!json.ok) throw new Error(json.error || '更新失敗');
+        await Promise.all([fetchAdminData(), loadItems()]);
+      } catch (err) {
+        alert('更新物品狀態失敗：' + err.message);
+      }
+    }
+
+    async function updateClaim(claim_id, status) {
+      try {
+        const json = await apiPost({ action: 'update_claim_status', password: adminPasswordCache, claim_id, status });
+        if (!json.ok) throw new Error(json.error || '更新失敗');
+        await Promise.all([fetchAdminData(), loadItems()]);
+      } catch (err) {
+        alert('更新申請狀態失敗：' + err.message);
+      }
+    }
+
+    loadItems();
+  </script>
+</body>
+</html>
